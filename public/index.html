@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XRPL NFT Minter Queue</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --success: #3fb950;
+      --warning: #d29922;
+      --error: #f85149;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 2rem;
+      line-height: 1.6;
+    }
+    .container { max-width: 720px; margin: 0 auto; }
+    h1 {
+      font-size: 1.75rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+      background: linear-gradient(135deg, var(--accent), #a371f7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-bottom: 2rem; }
+    .health {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.35rem 0.75rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.8rem;
+      margin-bottom: 2rem;
+    }
+    .health-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .health-dot.ok { background: var(--success); }
+    .health-dot.err { background: var(--error); }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    section h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      color: var(--text);
+    }
+    .form-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+    .form-row:last-child { margin-bottom: 0; }
+    label { font-size: 0.85rem; color: var(--muted); }
+    input, select, button {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.9rem;
+      padding: 0.6rem 0.75rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    button {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 500;
+      cursor: pointer;
+      background: var(--accent);
+      color: var(--bg);
+      border: none;
+      transition: opacity 0.2s;
+    }
+    button:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .result {
+      margin-top: 1rem;
+      padding: 1rem;
+      background: var(--bg);
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .result.success { border-left: 3px solid var(--success); }
+    .result.error { border-left: 3px solid var(--error); }
+    .status-badge {
+      display: inline-block;
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 500;
+    }
+    .status-pending { background: rgba(210, 153, 34, 0.2); color: var(--warning); }
+    .status-processing { background: rgba(88, 166, 255, 0.2); color: var(--accent); }
+    .status-minted { background: rgba(63, 185, 80, 0.2); color: var(--success); }
+    .status-failed { background: rgba(248, 81, 73, 0.2); color: var(--error); }
+    .status-expired { background: rgba(139, 148, 158, 0.2); color: var(--muted); }
+    .status-expiring { background: rgba(139, 148, 158, 0.2); color: var(--muted); }
+    .link {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .link:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>XRPL NFT Minter Queue</h1>
+    <p class="subtitle">Submit mint requests, check queue position, and view mint status</p>
+    <p style="margin-bottom:1rem;font-size:0.9rem"><a href="test.html" class="link">Load test dashboard</a> — run load tests and watch queue stats live</p>
+    <div class="health" id="health">
+      <span class="health-dot" id="healthDot"></span>
+      <span id="healthText">Checking...</span>
+    </div>
+
+    <section>
+      <h2>1. Request Mint</h2>
+      <div class="form-row">
+        <label for="payerAddress">Your XRPL Address (payer)</label>
+        <input type="text" id="payerAddress" placeholder="rXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX" />
+      </div>
+      <div class="form-row">
+        <label for="nftTemplateId">NFT Template</label>
+        <select id="nftTemplateId">
+          <option value="">Loading...</option>
+        </select>
+      </div>
+      <button type="button" id="submitMint">Submit Mint Request</button>
+      <div class="result" id="mintResult" style="display:none"></div>
+    </section>
+
+    <section>
+      <h2>2. Check Queue Position</h2>
+      <div class="form-row">
+        <label for="queueAddress">Wallet Address</label>
+        <input type="text" id="queueAddress" placeholder="rXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX" />
+      </div>
+      <button type="button" id="checkQueue">Check Position</button>
+      <div class="result" id="queueResult" style="display:none"></div>
+    </section>
+
+    <section>
+      <h2>3. Check Mint Status</h2>
+      <div class="form-row">
+        <label for="mintStatusId">Mint Request ID</label>
+        <input type="number" id="mintStatusId" placeholder="1" min="1" />
+      </div>
+      <button type="button" id="checkStatus">Check Status</button>
+      <div class="result" id="statusResult" style="display:none"></div>
+    </section>
+  </div>
+
+  <script>
+    const API = 'http://localhost:3000';
+
+    async function checkHealth() {
+      const dot = document.getElementById('healthDot');
+      const text = document.getElementById('healthText');
+      try {
+        const r = await fetch(API + '/health');
+        const data = await r.json();
+        dot.className = 'health-dot ' + (data.status === 'ok' ? 'ok' : 'err');
+        text.textContent = data.status === 'ok' ? 'API connected' : data.error || 'Error';
+      } catch (e) {
+        dot.className = 'health-dot err';
+        text.textContent = 'Offline';
+      }
+    }
+
+    async function loadTemplates() {
+      const sel = document.getElementById('nftTemplateId');
+      try {
+        const r = await fetch(API + '/templates');
+        const templates = await r.json();
+        sel.innerHTML = '<option value="">Select template</option>' +
+          templates.map(t => `<option value="${t.id}">#${t.id} - ${t.uri?.slice(0, 30)}... (${Number(t.minting_fee_drops)/1e6} XRP)</option>`).join('');
+      } catch (e) {
+        sel.innerHTML = '<option value="">Failed to load</option>';
+      }
+    }
+
+    function showResult(el, content, isError = false) {
+      el.style.display = 'block';
+      el.className = 'result ' + (isError ? 'error' : 'success');
+      el.textContent = content;
+    }
+
+    document.getElementById('submitMint').onclick = async () => {
+      const addr = document.getElementById('payerAddress').value.trim();
+      const templateId = document.getElementById('nftTemplateId').value;
+      const resultEl = document.getElementById('mintResult');
+      if (!addr || !templateId) {
+        showResult(resultEl, 'Please enter address and select template', true);
+        return;
+      }
+      try {
+        const r = await fetch(API + '/mint-request', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ payerAddress: addr, nftTemplateId: parseInt(templateId, 10) }),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || 'Request failed');
+        showResult(resultEl, `Mint request #${data.mintRequestId} created.\nQueue position: ${data.queuePosition}\n\nCheck status with ID: ${data.mintRequestId}`);
+        document.getElementById('mintStatusId').value = data.mintRequestId;
+      } catch (e) {
+        showResult(resultEl, e.message, true);
+      }
+    };
+
+    document.getElementById('checkQueue').onclick = async () => {
+      const addr = document.getElementById('queueAddress').value.trim();
+      const resultEl = document.getElementById('queueResult');
+      if (!addr) {
+        showResult(resultEl, 'Please enter wallet address', true);
+        return;
+      }
+      try {
+        const r = await fetch(API + '/queue/' + encodeURIComponent(addr));
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || 'Request failed');
+        const pos = data.queuePosition || 0;
+        const wait = data.estimatedWaitSeconds || 0;
+        showResult(resultEl, `Address: ${data.address}\nQueue position: ${pos}\nEstimated wait: ${wait} seconds\nTotal waiting: ${data.totalWaiting || 0}`);
+      } catch (e) {
+        showResult(resultEl, e.message, true);
+      }
+    };
+
+    document.getElementById('checkStatus').onclick = async () => {
+      const id = document.getElementById('mintStatusId').value.trim();
+      const resultEl = document.getElementById('statusResult');
+      if (!id) {
+        showResult(resultEl, 'Please enter mint request ID', true);
+        return;
+      }
+      try {
+        const r = await fetch(API + '/mint-status/' + id);
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || 'Request failed');
+        const xrp = data.mintingFeeDrops ? (Number(data.mintingFeeDrops) / 1e6).toFixed(4) : '?';
+        let out = `ID: ${data.id}\nStatus: ${data.status}\nPayer: ${data.payerAddress}\n`;
+        if (data.mintTxHash) out += `Mint TX: https://testnet.xrpl.org/transactions/${data.mintTxHash}\n`;
+        if (data.nftOfferId) out += `Offer ID: ${data.nftOfferId}\n`;
+        out += `Minting fee: ${xrp} XRP\n`;
+        if (data.expiresAt) out += `Expires: ${data.expiresAt}\n`;
+        if (data.errorMessage) out += `Error: ${data.errorMessage}\n`;
+        out += `Created: ${data.createdAt}`;
+        showResult(resultEl, out);
+      } catch (e) {
+        showResult(resultEl, e.message, true);
+      }
+    };
+
+    checkHealth();
+    loadTemplates();
+    setInterval(checkHealth, 10000);
+  </script>
+</body>
+</html>

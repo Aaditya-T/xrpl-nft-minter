@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Load Test Dashboard — XRPL NFT Minter</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --success: #3fb950;
+      --warning: #d29922;
+      --error: #f85149;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 2rem;
+      line-height: 1.6;
+    }
+    .container { max-width: 960px; margin: 0 auto; }
+    h1 {
+      font-size: 1.75rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+      background: linear-gradient(135deg, var(--accent), #a371f7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-bottom: 1rem; }
+    .nav-link {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-bottom: 1.5rem;
+      display: inline-block;
+    }
+    .nav-link a { color: var(--accent); text-decoration: none; }
+    .nav-link a:hover { text-decoration: underline; }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    section h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      color: var(--text);
+    }
+    .form-row { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem; }
+    .form-row.inline { flex-direction: row; align-items: center; gap: 1rem; flex-wrap: wrap; }
+    label { font-size: 0.85rem; color: var(--muted); }
+    input, select, button {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.9rem;
+      padding: 0.6rem 0.75rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+    }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+    button {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 500;
+      cursor: pointer;
+      background: var(--accent);
+      color: var(--bg);
+      border: none;
+      border-radius: 6px;
+      padding: 0.6rem 1rem;
+      transition: opacity 0.2s;
+    }
+    button:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    .result {
+      margin-top: 1rem;
+      padding: 1rem;
+      background: var(--bg);
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .result.success { border-left: 3px solid var(--success); }
+    .result.error { border-left: 3px solid var(--error); }
+    .status-badge {
+      display: inline-block;
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 500;
+    }
+    .status-pending { background: rgba(210, 153, 34, 0.2); color: var(--warning); }
+    .status-processing { background: rgba(88, 166, 255, 0.2); color: var(--accent); }
+    .status-minted { background: rgba(63, 185, 80, 0.2); color: var(--success); }
+    .status-failed { background: rgba(248, 81, 73, 0.2); color: var(--error); }
+    .status-expired, .status-expiring { background: rgba(139, 148, 158, 0.2); color: var(--muted); }
+    .link { color: var(--accent); text-decoration: none; }
+    .link:hover { text-decoration: underline; }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+    .stat-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1rem;
+      text-align: center;
+    }
+    .stat-card .value { font-family: 'JetBrains Mono', monospace; font-size: 1.5rem; font-weight: 600; color: var(--accent); }
+    .stat-card .label { font-size: 0.75rem; color: var(--muted); margin-top: 0.25rem; }
+    .active-list { list-style: none; }
+    .active-list li {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      padding: 0.5rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .active-list li:last-child { border-bottom: none; }
+    .active-list .empty { color: var(--muted); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    th, td { padding: 0.5rem 0.75rem; text-align: left; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 500; font-size: 0.75rem; text-transform: uppercase; }
+    td { font-family: 'JetBrains Mono', monospace; }
+    .poller-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .poller-bar label { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+    .poller-bar input[type="checkbox"] { width: 1rem; height: 1rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <p class="nav-link"><a href="index.html">← Back to Minter Queue</a></p>
+    <h1>Load Test Dashboard</h1>
+    <p class="subtitle">Generate testnet wallets, enqueue hundreds of mints, and watch queue and latest mints in real time.</p>
+
+    <section>
+      <h2>1. Run test</h2>
+      <div class="form-row inline">
+        <div class="form-row" style="margin-bottom:0">
+          <label for="walletCount">Wallets (2–5)</label>
+          <input type="number" id="walletCount" min="2" max="5" value="3" style="width:5rem" />
+        </div>
+        <div class="form-row" style="margin-bottom:0">
+          <label for="totalRequests">Total mint requests</label>
+          <input type="number" id="totalRequests" min="1" max="10000" value="200" style="width:8rem" />
+        </div>
+        <button type="button" id="btnSetup">Setup wallets (generate + faucet)</button>
+        <button type="button" id="btnRun" class="secondary" disabled>Run load test</button>
+      </div>
+      <p class="subtitle" style="margin-top:0.5rem" id="walletSummary">No wallets yet. Click Setup wallets first.</p>
+      <div class="result" id="runResult" style="display:none"></div>
+    </section>
+
+    <section>
+      <h2>2. Authorized minter scenario</h2>
+      <p class="subtitle" style="margin-bottom:1rem">Create an issuer that authorizes the marketplace to mint on its behalf, then run mints for that template.</p>
+      <div class="form-row inline">
+        <button type="button" id="btnSetupAuthMinter">Setup authorized minter</button>
+        <button type="button" id="btnRunAuthMinter" class="secondary" disabled>Run mints for this template</button>
+      </div>
+      <p class="subtitle" style="margin-top:0.5rem" id="authMinterSummary">Not set up. Click Setup authorized minter first.</p>
+      <div class="form-row inline" style="margin-top:0.5rem">
+        <label for="authMinterCount">Mint count</label>
+        <input type="number" id="authMinterCount" min="1" max="500" value="10" style="width:5rem" />
+      </div>
+      <div class="result" id="authMinterResult" style="display:none"></div>
+    </section>
+
+    <section>
+      <h2>3. Live stats</h2>
+      <div class="poller-bar">
+        <label><input type="checkbox" id="pauseRefresh" /> Pause refresh</label>
+        <span id="lastUpdate">—</span>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card"><div class="value" id="statWaiting">—</div><div class="label">Waiting</div></div>
+        <div class="stat-card"><div class="value" id="statActive">—</div><div class="label">Active</div></div>
+        <div class="stat-card"><div class="value" id="statCompleted">—</div><div class="label">Completed</div></div>
+        <div class="stat-card"><div class="value" id="statFailed">—</div><div class="label">Failed</div></div>
+        <div class="stat-card" title="Starts on Run load test, ends when all mints finish"><div class="value" id="statTiming">—</div><div class="label">Load test duration</div></div>
+      </div>
+      <div class="stats-grid" style="margin-top:0.75rem;grid-template-columns:repeat(auto-fill,minmax(140px,1fr))">
+        <div class="stat-card" style="opacity:0.95"><div class="value" id="statTicketMode">—</div><div class="label">Ticket mode</div></div>
+        <div class="stat-card" style="opacity:0.95"><div class="value" id="statTicketPool">—</div><div class="label">Ticket pool</div></div>
+        <div class="stat-card" style="opacity:0.95"><div class="value" id="statTicketWaitWorkers">—</div><div class="label">Workers waiting ticket</div></div>
+        <div class="stat-card" style="opacity:0.95"><div class="value" id="statRefillError">—</div><div class="label">Last refill error</div></div>
+        <div class="stat-card" style="opacity:0.95"><div class="value" id="statExpiryBacklog">—</div><div class="label">Expiry backlog</div></div>
+      </div>
+      <h3 style="font-size:0.9rem;margin-bottom:0.5rem;color:var(--muted)">Currently processing</h3>
+      <ul class="active-list" id="activeList">
+        <li class="empty">—</li>
+      </ul>
+      <p style="margin-top:1rem">
+        <button type="button" id="btnReset" class="btn secondary">Reset data</button>
+        <label style="margin-left:0.75rem;color:var(--muted);font-size:0.9rem;cursor:pointer">
+          <input type="checkbox" id="resetCleanupLedger" /> Also clean ledger (cancel offers, burn NFTs — slow)
+        </label>
+      </p>
+      <p style="margin-top:0.25rem;color:var(--muted);font-size:0.85rem">By default only DB and queue are cleared for a fast reset.</p>
+      <div id="resetResult" class="result" style="display:none;margin-top:0.5rem"></div>
+    </section>
+
+    <section>
+      <h2>4. Latest mints</h2>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Status</th>
+              <th>Payer</th>
+              <th>Template</th>
+              <th>TX</th>
+              <th>Updated</th>
+            </tr>
+          </thead>
+          <tbody id="recentTableBody">
+            <tr><td colspan="6" style="color:var(--muted)">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>  
+    const API = "http://localhost:3000";
+    let testWallets = [];
+    let authorizedMinterTemplateId = null;
+    let authorizedMinterIssuer = null;
+    let refreshInterval = null;
+    const POLL_MS = 2500;
+
+    const walletCountEl = document.getElementById('walletCount');
+    const totalRequestsEl = document.getElementById('totalRequests');
+    const btnSetup = document.getElementById('btnSetup');
+    const btnRun = document.getElementById('btnRun');
+    const walletSummary = document.getElementById('walletSummary');
+    const runResult = document.getElementById('runResult');
+    const btnSetupAuthMinter = document.getElementById('btnSetupAuthMinter');
+    const btnRunAuthMinter = document.getElementById('btnRunAuthMinter');
+    const authMinterSummary = document.getElementById('authMinterSummary');
+    const authMinterResult = document.getElementById('authMinterResult');
+    const authMinterCountEl = document.getElementById('authMinterCount');
+    const pauseRefresh = document.getElementById('pauseRefresh');
+    const lastUpdate = document.getElementById('lastUpdate');
+
+    function showRunResult(text, isError) {
+      runResult.style.display = 'block';
+      runResult.className = 'result ' + (isError ? 'error' : 'success');
+      runResult.textContent = text;
+    }
+
+    async function setupWallets() {
+      const count = Math.min(5, Math.max(2, parseInt(walletCountEl.value, 10) || 3));
+      btnSetup.disabled = true;
+      runResult.style.display = 'none';
+      try {
+        const r = await fetch(API + '/test/setup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ walletCount: count }),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || 'Setup failed');
+        testWallets = (data.wallets || []).map((w) => w.address);
+        walletSummary.textContent = testWallets.length + ' wallet(s) ready: ' + testWallets.map((a) => a.slice(0, 8) + '…').join(', ');
+        btnRun.disabled = false;
+        showRunResult(data.message || 'Wallets funded.');
+      } catch (e) {
+        showRunResult(e.message, true);
+      } finally {
+        btnSetup.disabled = false;
+      }
+    }
+
+    async function runLoadTest() {
+      const total = Math.min(10000, Math.max(1, parseInt(totalRequestsEl.value, 10) || 200));
+      if (testWallets.length === 0) {
+        showRunResult('Setup wallets first.', true);
+        return;
+      }
+      btnRun.disabled = true;
+      runResult.style.display = 'none';
+      try {
+        const r = await fetch(API + '/test/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ walletAddresses: testWallets, totalRequests: total }),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || 'Run failed');
+        showRunResult(
+          (data.message || '') +
+            (data.firstMintRequestId != null ? '\nFirst ID: ' + data.firstMintRequestId : '') +
+            (data.lastMintRequestId != null ? '\nLast ID: ' + data.lastMintRequestId : '')
+        );
+      } catch (e) {
+        showRunResult(e.message, true);
+      } finally {
+        btnRun.disabled = false;
+      }
+    }
+
+    function statusClass(s) {
+      if (!s) return '';
+      const v = s.toLowerCase();
+      if (v === 'pending') return 'status-pending';
+      if (v === 'processing') return 'status-processing';
+      if (v === 'minted') return 'status-minted';
+      if (v === 'failed') return 'status-failed';
+      if (v === 'expired' || v === 'expiring') return 'status-expired';
+      return '';
+    }
+
+    async function fetchStats() {
+      if (pauseRefresh.checked) return;
+      try {
+        const r = await fetch(API + '/queue/stats');
+        const data = await r.json();
+        document.getElementById('statWaiting').textContent = data.waiting ?? '—';
+        document.getElementById('statActive').textContent = data.activeCount ?? data.active?.length ?? 0;
+        document.getElementById('statCompleted').textContent = data.completed ?? '—';
+        document.getElementById('statFailed').textContent = data.failed ?? '—';
+        const timingEl = document.getElementById('statTiming');
+        if (timingEl) {
+          const t = data.timing;
+          if (t?.durationMs != null) {
+            timingEl.textContent = (t.durationMs / 1000).toFixed(2) + ' s';
+          } else if (t?.running && t?.startTime != null) {
+            const elapsed = (Date.now() - t.startTime) / 1000;
+            timingEl.textContent = elapsed.toFixed(1) + ' s (running)';
+          } else {
+            timingEl.textContent = '—';
+          }
+        }
+        document.getElementById('statTicketMode').textContent = data.ticketMode ? 'On' : 'Off';
+        document.getElementById('statTicketPool').textContent = data.ticketPoolSize != null ? data.ticketPoolSize : '—';
+        document.getElementById('statTicketWaitWorkers').textContent = data.ticketWait?.waitingWorkers ?? 0;
+        document.getElementById('statRefillError').textContent = data.ticketRefill?.lastErrorCode || 'None';
+        document.getElementById('statExpiryBacklog').textContent = data.expirationBacklog ?? 0;
+        const list = document.getElementById('activeList');
+        const active = data.active || [];
+        if (active.length === 0) {
+          list.innerHTML = '<li class="empty">None</li>';
+        } else {
+          list.innerHTML = active
+            .map(
+              (j) =>
+                '<li>#' +
+                (j.mintRequestId ?? '?') +
+                ' — ' +
+                (j.payerAddress ? j.payerAddress.slice(0, 12) + '…' : '') +
+                ' (template ' +
+                (j.nftTemplateId ?? '?') +
+                ')</li>'
+            )
+            .join('');
+        }
+        lastUpdate.textContent = 'Updated ' + new Date().toLocaleTimeString();
+      } catch (_) {
+        lastUpdate.textContent = 'Update failed';
+      }
+    }
+
+    async function fetchRecent() {
+      if (pauseRefresh.checked) return;
+      try {
+        const r = await fetch(API + '/mint-requests/recent?limit=20');
+        const rows = await r.json();
+        const tbody = document.getElementById('recentTableBody');
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted)">No mint requests yet</td></tr>';
+          return;
+        }
+        tbody.innerHTML = rows
+          .map(
+            (row) =>
+              '<tr>' +
+              '<td>' +
+              row.id +
+              '</td>' +
+              '<td><span class="status-badge ' +
+              statusClass(row.status) +
+              '">' +
+              (row.status || '') +
+              '</span></td>' +
+              '<td>' +
+              (row.payer_address ? row.payer_address.slice(0, 10) + '…' : '') +
+              '</td>' +
+              '<td>' +
+              (row.nft_template_id ?? '') +
+              '</td>' +
+              '<td>' +
+              (row.mint_tx_hash
+                ? '<a class="link" href="https://testnet.xrpl.org/transactions/' +
+                  row.mint_tx_hash +
+                  '" target="_blank" rel="noopener">View</a>'
+                : '—') +
+              '</td>' +
+              '<td>' +
+              (row.updated_at || row.created_at || '') +
+              '</td></tr>'
+          )
+          .join('');
+      } catch (_) {}
+    }
+
+    function tick() {
+      fetchStats();
+      fetchRecent();
+    }
+
+    async function setupAuthorizedMinter() {
+      btnSetupAuthMinter.disabled = true;
+      authMinterResult.style.display = 'none';
+      try {
+        const r = await fetch(API + '/test/setup-authorized-minter', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || 'Setup failed');
+        authorizedMinterTemplateId = data.templateId;
+        authorizedMinterIssuer = data.issuerAddress || '';
+        authMinterSummary.textContent = 'Issuer: ' + (authorizedMinterIssuer.slice(0, 12) + '…') + ' — Template ID: ' + authorizedMinterTemplateId;
+        btnRunAuthMinter.disabled = false;
+        authMinterResult.style.display = 'block';
+        authMinterResult.className = 'result success';
+        authMinterResult.textContent = data.message || 'Authorized minter ready.';
+      } catch (e) {
+        authMinterResult.style.display = 'block';
+        authMinterResult.className = 'result error';
+        authMinterResult.textContent = e.message;
+      } finally {
+        btnSetupAuthMinter.disabled = false;
+      }
+    }
+
+    async function runMintsForAuthorizedTemplate() {
+      const total = Math.min(500, Math.max(1, parseInt(authMinterCountEl.value, 10) || 10));
+      if (authorizedMinterTemplateId == null) {
+        authMinterResult.style.display = 'block';
+        authMinterResult.className = 'result error';
+        authMinterResult.textContent = 'Setup authorized minter first.';
+        return;
+      }
+      if (testWallets.length === 0) {
+        authMinterResult.style.display = 'block';
+        authMinterResult.className = 'result error';
+        authMinterResult.textContent = 'Setup wallets first (section 1).';
+        return;
+      }
+      btnRunAuthMinter.disabled = true;
+      authMinterResult.style.display = 'none';
+      try {
+        const r = await fetch(API + '/test/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            walletAddresses: testWallets,
+            totalRequests: total,
+            templateIds: [authorizedMinterTemplateId],
+          }),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || 'Run failed');
+        authMinterResult.style.display = 'block';
+        authMinterResult.className = 'result success';
+        authMinterResult.textContent = data.message + (data.enqueued != null ? ' Enqueued: ' + data.enqueued : '');
+      } catch (e) {
+        authMinterResult.style.display = 'block';
+        authMinterResult.className = 'result error';
+        authMinterResult.textContent = e.message;
+      } finally {
+        btnRunAuthMinter.disabled = false;
+      }
+    }
+
+    const btnReset = document.getElementById('btnReset');
+    const resetResult = document.getElementById('resetResult');
+
+    async function resetData() {
+      btnReset.disabled = true;
+      if (resetResult) resetResult.style.display = 'none';
+      try {
+        const cleanup = document.getElementById('resetCleanupLedger')?.checked === true;
+        const r = await fetch(API + '/test/reset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ cleanup }),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || 'Reset failed');
+        if (resetResult) {
+          resetResult.style.display = 'block';
+          resetResult.className = 'result success';
+          const cleanup = data.cleanup || {};
+          resetResult.textContent =
+            (data.message || '') +
+            (data.mintRequestsDeleted != null ? ' (' + data.mintRequestsDeleted + ' mint requests deleted)' : '') +
+            '\nLedger cleanup: tracked=' + (cleanup.tracked ?? 0) +
+            ', cancel ok=' + (cleanup.offerCancelSuccess ?? 0) +
+            ', cancel fail=' + (cleanup.offerCancelFailed ?? 0) +
+            ', burn ok=' + (cleanup.burnSuccess ?? 0) +
+            ', burn fail=' + (cleanup.burnFailed ?? 0);
+        }
+        tick();
+      } catch (e) {
+        if (resetResult) {
+          resetResult.style.display = 'block';
+          resetResult.className = 'result error';
+          resetResult.textContent = e.message;
+        }
+      } finally {
+        btnReset.disabled = false;
+      }
+    }
+
+    btnSetup.addEventListener('click', setupWallets);
+    btnRun.addEventListener('click', runLoadTest);
+    btnSetupAuthMinter.addEventListener('click', setupAuthorizedMinter);
+    btnRunAuthMinter.addEventListener('click', runMintsForAuthorizedTemplate);
+    btnReset.addEventListener('click', resetData);
+    pauseRefresh.addEventListener('change', () => {
+      if (!pauseRefresh.checked) tick();
+    });
+
+    tick();
+    refreshInterval = setInterval(tick, POLL_MS);
+  </script>
+</body>
+</html>
